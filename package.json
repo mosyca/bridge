@@ -1,0 +1,30 @@
+{
+  "name": "@mosyca/bridge",
+  "version": "0.1.0",
+  "description": "Stateless MCP stdio server connecting Claude Desktop to any Mosyca Gateway.",
+  "type": "module",
+  "main": "server.mjs",
+  "bin": {
+    "mosyca-bridge": "./server.mjs"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/mosyca-client.test.mjs test/tool-registry.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Roland Urban",
+    "email": "roland@mosyca.com"
+  },
+  "keywords": ["mcp", "claude", "api", "bridge", "mosyca", "symfony"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mosyca/bridge.git"
+  }
+}
