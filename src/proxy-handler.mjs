@@ -8,15 +8,17 @@
  *   4. Returns a -32603 error string on network failure.
  *
  * Blank lines resolve to null (caller skips stdout write).
- * fetch is injectable so tests never make real HTTP requests.
+ * fetch and errLog are injectable so tests never make real HTTP requests or
+ * write to process.stderr.
  *
  * @param {string}   rpcUrl      Full URL of the JSON-RPC 2.0 endpoint
  * @param {() => Record<string, string>} getHeaders  Returns request headers
  * @param {typeof globalThis.fetch} [fetchFn]  Defaults to globalThis.fetch
+ * @param {(msg: string) => void} [errLog]  Stderr logger (defaults to no-op)
  *
  * @returns {(line: string) => Promise<string | null>}
  */
-export function createHandler(rpcUrl, getHeaders, fetchFn = globalThis.fetch) {
+export function createHandler(rpcUrl, getHeaders, fetchFn = globalThis.fetch, errLog = () => {}) {
   return async function processLine(line) {
     const trimmed = line.trim();
     if (!trimmed) return null;
@@ -46,6 +48,7 @@ export function createHandler(rpcUrl, getHeaders, fetchFn = globalThis.fetch) {
       return await res.text();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      errLog(`fetch error (id=${JSON.stringify(id)}): ${message}`);
       return JSON.stringify({
         jsonrpc: '2.0',
         id,

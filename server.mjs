@@ -45,7 +45,7 @@ function getHeaders() {
 
 // ── Proxy loop ────────────────────────────────────────────────────────────────
 
-const processLine = createHandler(rpcUrl, getHeaders);
+const processLine = createHandler(rpcUrl, getHeaders, globalThis.fetch, log);
 
 log(`ready — proxying to ${rpcUrl}`);
 
