@@ -1,103 +1,63 @@
 #!/usr/bin/env node
 
 /**
- * @mosyca/bridge — Stateless MCP stdio server.
+ * @mosyca/bridge — Dumb proxy transport adapter (V0.13c).
  *
- * Translates MCP tools/list and tools/call into Mosyca Gateway requests.
- * stdout is reserved for the MCP protocol — never write to it directly.
- * All logging goes to stderr.
+ * Reads JSON-RPC 2.0 messages line-by-line from stdin and forwards each one
+ * verbatim via POST to the Mosyca Core endpoint. The HTTP response text is
+ * written directly to stdout followed by a newline.
+ *
+ * No business logic lives here. Discovery, execution, schema translation, and
+ * tenant injection are all handled by the PHP Core (McpRpcController).
  *
  * Environment variables:
- *   MOSYCA_URL    Gateway base URL (required)
+ *   MOSYCA_URL    Base URL of the Mosyca installation (required)
  *                 Example: https://mosyca.ddev.site
  *   MOSYCA_TOKEN  Bearer token for authenticated requests (optional, V0.7+)
- *   MOSYCA_POLL   Tool list cache TTL in seconds (default: 30)
+ *
+ * stdout is reserved for the MCP protocol — never write to it directly.
+ * All diagnostic output goes to stderr.
  */
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  ListToolsRequestSchema,
-  CallToolRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
-import { MosycaClient } from './src/mosyca-client.mjs';
-import { ToolRegistry } from './src/tool-registry.mjs';
+import { createInterface } from 'node:readline';
+import { createHandler } from './src/proxy-handler.mjs';
 
 const log = (msg) => process.stderr.write(`[mosyca-bridge] ${msg}\n`);
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-const gatewayUrl = process.env.MOSYCA_URL;
-if (!gatewayUrl) {
+const baseUrl = process.env.MOSYCA_URL;
+if (!baseUrl) {
   process.stderr.write('[mosyca-bridge] FATAL: MOSYCA_URL is not set.\n');
   process.exit(1);
 }
 
+const rpcUrl = baseUrl.replace(/\/$/, '') + '/api/v1/mcp/rpc';
 const token  = process.env.MOSYCA_TOKEN ?? null;
-const pollMs = Number(process.env.MOSYCA_POLL ?? 30) * 1_000;
 
-// ── Gateway client + tool cache ───────────────────────────────────────────────
-
-const client   = new MosycaClient(gatewayUrl, token);
-const registry = new ToolRegistry(client, pollMs);
-
-// ── MCP server ────────────────────────────────────────────────────────────────
-
-const server = new Server(
-  { name: 'mosyca-bridge', version: '0.1.0' },
-  { capabilities: { tools: {} } },
-);
-
-server.setRequestHandler(ListToolsRequestSchema, async () => {
-  log('tools/list');
-  const tools = await registry.getTools();
-  return { tools };
-});
-
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
-  log(`tools/call ${name}`);
-
-  try {
-    const result = await client.callTool(name, args ?? {});
-    return {
-      content: [{ type: 'text', text: buildText(result) }],
-      isError: result.success === false,
-    };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    log(`error calling ${name}: ${message}`);
-    return {
-      content: [{ type: 'text', text: `Error: ${message}` }],
-      isError: true,
-    };
-  }
-});
-
-// ── Start ─────────────────────────────────────────────────────────────────────
-
-log(`connecting to ${gatewayUrl}`);
-const transport = new StdioServerTransport();
-await server.connect(transport);
-log('ready');
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/**
- * Build the MCP text content from a Gateway PluginResult.
- *
- * Returns the human-readable summary followed by the structured data block,
- * so Claude has both the narrative and the raw values available.
- *
- * @param {Record<string, unknown>} result
- * @returns {string}
- */
-function buildText(result) {
-  if (typeof result.summary === 'string' && result.summary) {
-    const data = result.data !== undefined && result.data !== null
-      ? '\n\n' + JSON.stringify(result.data, null, 2)
-      : '';
-    return result.summary + data;
-  }
-  return JSON.stringify(result, null, 2);
+/** @returns {Record<string, string>} */
+function getHeaders() {
+  /** @type {Record<string, string>} */
+  const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (token) h['Authorization'] = `Bearer ${token}`;
+  return h;
 }
+
+// ── Proxy loop ────────────────────────────────────────────────────────────────
+
+const processLine = createHandler(rpcUrl, getHeaders);
+
+log(`ready — proxying to ${rpcUrl}`);
+
+const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+
+rl.on('line', async (line) => {
+  const output = await processLine(line);
+  if (output !== null) {
+    process.stdout.write(output + '\n');
+  }
+});
+
+rl.on('close', () => {
+  log('stdin closed — exiting');
+});

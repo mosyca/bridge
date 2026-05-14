@@ -1,7 +1,7 @@
 {
   "name": "@mosyca/bridge",
-  "version": "0.1.0",
-  "description": "Stateless MCP stdio server connecting Claude Desktop to any Mosyca Gateway.",
+  "version": "0.13.0",
+  "description": "Dumb proxy transport adapter: forwards JSON-RPC 2.0 stdio lines to the Mosyca Core MCP endpoint.",
   "type": "module",
   "main": "server.mjs",
   "bin": {
@@ -9,11 +9,9 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/mosyca-client.test.mjs test/tool-registry.test.mjs"
+    "test": "node --test test/proxy-handler.test.mjs"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0"
-  },
+  "dependencies": {},
   "engines": {
     "node": ">=18"
   },
