@@ -117,6 +117,15 @@ describe('proxy-handler — valid JSON forwarding', () => {
     const result = await handler('{"jsonrpc":"2.0","id":1,"method":"tools/bad"}');
     assert.equal(result, errorText);
   });
+
+  it('returns null for HTTP 204 — server silently acknowledged a Notification', async () => {
+    // JSON-RPC 2.0 §5: Notifications (requests without "id") must not produce MCP stdout output.
+    // The PHP Core returns HTTP 204; the proxy must return null so server.mjs skips stdout write.
+    const fetch = mockFetch('', 204);
+    const handler = makeHandler(fetch);
+    const result = await handler('{"jsonrpc":"2.0","method":"notifications/initialized"}');
+    assert.equal(result, null);
+  });
 });
 
 // ── parse error (-32700) ──────────────────────────────────────────────────────

@@ -1,13 +1,14 @@
 /**
- * Proxy handler factory (V0.13c).
+ * Proxy handler factory (V0.13d).
  *
  * Returns an async function that processes a single raw JSON-RPC 2.0 line:
  *   1. Validates it as JSON — returns a -32700 error string on failure.
  *   2. POSTs the raw text verbatim to the Core endpoint.
  *   3. Returns the HTTP response text directly.
- *   4. Returns a -32603 error string on network failure.
+ *   4. Returns null for HTTP 204 (server silently acknowledged a Notification).
+ *   5. Returns a -32603 error string on network failure.
  *
- * Blank lines resolve to null (caller skips stdout write).
+ * Blank lines and HTTP 204 responses resolve to null (caller skips stdout write).
  * fetch and errLog are injectable so tests never make real HTTP requests or
  * write to process.stderr.
  *
@@ -45,6 +46,9 @@ export function createHandler(rpcUrl, getHeaders, fetchFn = globalThis.fetch, er
         headers: getHeaders(),
         body: trimmed,
       });
+      // HTTP 204 = server acknowledged a Notification silently.
+      // JSON-RPC 2.0 §5: Notifications must not produce output on the MCP stdout.
+      if (res.status === 204) return null;
       return await res.text();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
