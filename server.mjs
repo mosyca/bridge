@@ -32,7 +32,7 @@ if (!baseUrl) {
   process.exit(1);
 }
 
-const rpcUrl = baseUrl.replace(/\/$/, '') + '/api/v1/mcp/rpc';
+const rpcUrl = baseUrl.replace(/\/$/, '') + '/mosyca/api/v1/mcp/rpc';
 const token  = process.env.MOSYCA_TOKEN ?? null;
 
 /** @returns {Record<string, string>} */
